@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+env/
+.env
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+temp/
+*.temp
+
+# Node modules (if any)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+yarn.lock
+
+# Build outputs
+dist/
+build/
+
+# Virtual environments
+.env.local
+.env.*.local
+
+# Package files
+*.egg-info/
+dist-info/
+*.whl
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Configuration files (with sensitive data)
+config.ini
+config.local
+secrets.json
+credentials.json
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Other
+*.orig
+*.rej
