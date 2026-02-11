@@ -41,6 +41,7 @@
     defaults: {
       enabled: true,
       consoleLogs: true,
+      selectedTokens: [],
     },
 
     // Get a setting value
@@ -61,6 +62,16 @@
     // Check if console logs are enabled
     consoleLogsEnabled() {
       return this.get("consoleLogs");
+    },
+
+    // Get selected tokens
+    getSelectedTokens() {
+      return this.get("selectedTokens");
+    },
+
+    // Set selected tokens
+    setSelectedTokens(tokens) {
+      this.set("selectedTokens", tokens);
     },
 
     // Toggle script enabled state
@@ -106,7 +117,7 @@
     // Create modal HTML structure
     const modalHTML = `
       <div id="dexscreener-settings-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10000; display: flex; justify-content: center; align-items: center; font-family: Arial, sans-serif;">
-        <div style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); min-width: 350px; max-width: 500px;">
+        <div style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); min-width: 350px; max-width: 600px; max-height: 90vh; overflow-y: auto;">
           <h2 style="margin: 0 0 20px 0; color: #333; font-size: 20px; font-weight: 600;">DexScreener Monitor Settings</h2>
           
           <div style="margin: 20px 0; padding: 10px;">
@@ -121,6 +132,22 @@
               <input type="checkbox" class="grouped-setting-input" id="console-logs" ${SETTINGS.consoleLogsEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer; transition: all 0.3s ease;">
               <span class="grouped-setting-text">Enable Console Logs</span>
             </label>
+            
+            <div style="margin-bottom: 12px;">
+              <label class="grouped-setting-item" style="display: block; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 8px; transition: all 0.3s ease;">
+                <span class="grouped-setting-text">Select Tokens to Monitor:</span>
+              </label>
+              <select id="token-select" multiple style="width: 100%; min-height: 120px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; background: white; cursor: pointer; color: black;">
+                <option value="" disabled>Select tokens...</option>
+              </select>
+            </div>
+            
+            <div id="selected-tokens-display" style="margin-top: 12px; padding: 12px; background: #e8f5e8; border-radius: 6px; border-left: 4px solid #ff9800; font-size: 14px; color: #e65100; min-height: 60px; max-height: 200px; overflow-y: auto;">
+              <strong style="color: #e65100;">Selected Tokens:</strong>
+              <div id="selected-tokens-list" style="margin-top: 8px; line-height: 1.2;">
+                <span style="color: #666; font-style: italic;">No tokens selected</span>
+              </div>
+            </div>
           </div>
           
           <div style="margin: 16px 0; padding: 12px; background: #e3f2fd; border-radius: 6px; border-left: 4px solid #2196F3; font-size: 14px; color: #1565c0;">
@@ -148,19 +175,79 @@
     // Get references to elements
     const enableCheckbox = document.getElementById("enable-script");
     const consoleLogsCheckbox = document.getElementById("console-logs");
+    const tokenSelect = document.getElementById("token-select");
+    const selectedTokensDisplay = document.getElementById(
+      "selected-tokens-list",
+    );
     const groupedSettingsContainer =
       document.getElementById("grouped-settings");
     const saveButton = document.getElementById("save-button");
     const cancelButton = document.getElementById("cancel-button");
 
+    // Populate token select with current watchlist
+    function populateTokenSelect() {
+      const watchlistData = extractWatchlistData();
+      const selectedTokens = SETTINGS.getSelectedTokens();
+
+      // Clear existing options except the placeholder
+      while (tokenSelect.options.length > 1) {
+        tokenSelect.remove(1);
+      }
+
+      // Add watchlist tokens to select
+      watchlistData.forEach((token) => {
+        const option = document.createElement("option");
+        const isSelected = selectedTokens.some(
+          (selected) =>
+            selected.symbol === token.symbol && selected.name === token.name,
+        );
+
+        option.value = JSON.stringify({
+          symbol: token.symbol,
+          name: token.name,
+          price: token.price,
+        });
+        option.textContent = `${token.symbol} - ${token.name} ($${token.price || "N/A"})`;
+        option.selected = isSelected;
+
+        tokenSelect.add(option);
+      });
+
+      updateSelectedTokensDisplay();
+    }
+
+    // Update selected tokens display
+    function updateSelectedTokensDisplay() {
+      const selectedOptions = Array.from(tokenSelect.selectedOptions);
+      const selectedTokens = selectedOptions.map((option) =>
+        JSON.parse(option.value),
+      );
+
+      SETTINGS.setSelectedTokens(selectedTokens);
+
+      if (selectedTokens.length === 0) {
+        selectedTokensDisplay.innerHTML =
+          '<span style="color: #666; font-style: italic;">No tokens selected</span>';
+      } else {
+        selectedTokensDisplay.innerHTML = selectedTokens
+          .map(
+            (token) =>
+              `<div style="margin-bottom: 2px; padding: 2px 6px; background: rgba(255, 255, 255, 0.8); border-radius: 3px; border: 1px solid #ddd; display: inline-block; margin-right: 4px;">
+            <strong>${token.symbol}</strong> <span style="color: #2196F3; font-weight: bold;">$${token.price || "N/A"}</span>
+          </div>`,
+          )
+          .join("");
+      }
+    }
+
     // Debug logging
-    log("Modal elements found:", {
-      enableCheckbox: !!enableCheckbox,
-      consoleLogsCheckbox: !!consoleLogsCheckbox,
-      groupedSettingsContainer: !!groupedSettingsContainer,
-      saveButton: !!saveButton,
-      cancelButton: !!cancelButton,
-    });
+    // log("Modal elements found:", {
+    //   enableCheckbox: !!enableCheckbox,
+    //   consoleLogsCheckbox: !!consoleLogsCheckbox,
+    //   groupedSettingsContainer: !!groupedSettingsContainer,
+    //   saveButton: !!saveButton,
+    //   cancelButton: !!cancelButton,
+    // });
 
     // Function to update grouped settings state
     function updateGroupedSettingsState() {
@@ -202,6 +289,9 @@
     // Add event listeners after elements are in DOM
     enableCheckbox.addEventListener("change", updateGroupedSettingsState);
 
+    // Token selection change listener
+    tokenSelect.addEventListener("change", updateSelectedTokensDisplay);
+
     saveButton.addEventListener("click", function () {
       const newEnabledState = enableCheckbox.checked;
       const newConsoleLogsState = consoleLogsCheckbox.checked;
@@ -214,6 +304,14 @@
 
       log(` Script ${status}`);
       log(` Console logs ${consoleStatus}`);
+
+      const selectedTokens = SETTINGS.getSelectedTokens();
+      if (selectedTokens.length > 0) {
+        log(
+          ` Selected ${selectedTokens.length} tokens for monitoring:`,
+          selectedTokens.map((t) => t.symbol).join(", "),
+        );
+      }
 
       // If enabled, resume monitoring
       if (newEnabledState) {
@@ -263,6 +361,9 @@
 
     // Initialize state
     updateGroupedSettingsState();
+
+    // Populate token select with current watchlist
+    populateTokenSelect();
   }
 
   /**
@@ -287,7 +388,6 @@
         // Apply styles
         Object.assign(settingsIcon.style, {
           background: "rgba(11, 118, 233, 0.5)",
-          border: "1px solid rgba(11, 118, 233, 1)",
           fontSize: "16px",
           cursor: "pointer",
           padding: "6px 8px",
@@ -462,6 +562,13 @@
    */
   function sendToPython(data) {
     // console.log("📤 Sending data to Python:", data);
+
+    // Add dollar signs to prices before sending
+    const dataWithDollarSigns = data.map((token) => ({
+      ...token,
+      price: token.price ? `$${token.price}` : token.price,
+    }));
+
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({
         method: "POST",
@@ -470,7 +577,7 @@
           "Content-Type": "application/json",
         },
         data: JSON.stringify({
-          watchlist: data,
+          watchlist: dataWithDollarSigns,
           source: "dexscreener-tampermonkey",
           timestamp: new Date().toISOString(),
         }),
@@ -510,18 +617,51 @@
 
     try {
       const currentWatchlist = extractWatchlistData();
+      const selectedTokens = SETTINGS.getSelectedTokens();
 
-      log(`Found ${currentWatchlist.length} tokens in watchlist`);
+      log(` Found ${currentWatchlist.length} tokens in watchlist`);
+      log(
+        `🎯 Selected tokens in settings:`,
+        selectedTokens.map((t) => `${t.symbol} - ${t.name}`).join(", "),
+      );
+
+      // Filter watchlist to only include selected tokens
+      const filteredWatchlist = currentWatchlist.filter((token) => {
+        const isSelected = selectedTokens.some(
+          (selected) =>
+            selected.symbol === token.symbol && selected.name === token.name,
+        );
+
+        // Debug logging for each token
+        // if (selectedTokens.length > 0) {
+        //   log(
+        //     `🔍 Checking ${token.symbol} - ${token.name}: ${isSelected ? "SELECTED" : "NOT SELECTED"}`,
+        //   );
+        // }
+
+        return isSelected;
+      });
+
+      if (filteredWatchlist.length > 0) {
+        log(
+          `🎯 Monitoring ${filteredWatchlist.length} selected tokens:`,
+          filteredWatchlist.map((t) => t.symbol).join(", "),
+        );
+      } else if (selectedTokens.length > 0) {
+        log("⚠️ Selected tokens found but no matches in current watchlist");
+      }
+
+      //   log(` Found ${filteredWatchlist.length} selected tokens in watchlist`);
 
       // Check if data has changed
-      const currentDataString = JSON.stringify(currentWatchlist);
+      const currentDataString = JSON.stringify(filteredWatchlist);
       if (currentDataString !== JSON.stringify(lastWatchlistData)) {
         log(" Watchlist data changed, sending to Python...");
-        await sendToPython(currentWatchlist);
-        lastWatchlistData = currentWatchlist;
+        await sendToPython(filteredWatchlist);
+        lastWatchlistData = filteredWatchlist;
       } else {
         log(
-          ` No changes detected in watchlist (${currentWatchlist.length} tokens)`,
+          ` No changes detected in selected watchlist (${filteredWatchlist.length} tokens)`,
         );
       }
     } catch (error) {
