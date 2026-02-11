@@ -128,10 +128,6 @@
           </div>
           
           <div id="grouped-settings" style="margin: 20px 0; padding: 16px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; transition: all 0.3s ease;">
-            <label class="grouped-setting-item" style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 12px; transition: all 0.3s ease;">
-              <input type="checkbox" class="grouped-setting-input" id="console-logs" ${SETTINGS.consoleLogsEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer; transition: all 0.3s ease;">
-              <span class="grouped-setting-text">Enable Console Logs</span>
-            </label>
             
             <div style="margin-bottom: 12px;">
               <label class="grouped-setting-item" style="display: block; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 8px; transition: all 0.3s ease;">
@@ -148,6 +144,12 @@
                 <span style="color: #666; font-style: italic;">No tokens selected</span>
               </div>
             </div>
+
+            <label class="grouped-setting-item" style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 12px; transition: all 0.3s ease;">
+              <input type="checkbox" class="grouped-setting-input" id="console-logs" ${SETTINGS.consoleLogsEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer; transition: all 0.3s ease;">
+              <span class="grouped-setting-text">Enable Console Logs</span>
+            </label>
+
           </div>
           
           <div style="margin: 16px 0; padding: 12px; background: #e3f2fd; border-radius: 6px; border-left: 4px solid #2196F3; font-size: 14px; color: #1565c0;">

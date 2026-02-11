@@ -6,6 +6,7 @@ Receives data from Tampermonkey script and displays in a draggable popup window
 
 import tkinter as tk
 from tkinter import ttk
+import webbrowser
 import threading
 import time
 from flask import Flask, request, jsonify
@@ -22,6 +23,8 @@ HEADER_FONT_SIZE = 9
 # Window settings
 WINDOW_WIDTH = 500
 WINDOW_HEIGHT = 300
+MIN_WINDOW_HEIGHT = 100
+MAX_WINDOW_HEIGHT = 800
 
 # Column widths
 COLUMN_WIDTHS = {
@@ -86,7 +89,7 @@ class TokenPopup:
     def setup_ui(self):
         """Setup the user interface with title bar, content area, and controls"""
         # Main container
-        self.main_frame = ttk.Frame(self.root, padding="10")
+        self.main_frame = ttk.Frame(self.root, padding="5")
         self.main_frame.pack(fill=tk.BOTH, expand=True)
 
         # Title bar
@@ -153,6 +156,7 @@ class TokenPopup:
                 self.token_container, text="No tokens in watchlist", font=("Arial", 10)
             )
             no_data_label.pack(pady=20)
+            self.resize_window_to_content()
             return
 
         # Create table header
@@ -186,6 +190,30 @@ class TokenPopup:
         timestamp = datetime.now().strftime("%H:%M:%S")
         self.root.title(f"DexScreener Watchlist - Last updated: {timestamp}")
 
+        # Auto-resize window to fit content
+        self.resize_window_to_content()
+
+    def resize_window_to_content(self):
+        """Automatically resize window based on content size"""
+        # Update the canvas to ensure proper geometry calculations
+        self.canvas.update_idletasks()
+
+        # Get the required height for the content
+        content_height = self.scrollable_frame.winfo_reqheight()
+
+        # Calculate total window height (content + padding + title bar)
+        total_height = content_height + 15  # 15px for padding and title bar
+
+        # Constrain height within reasonable bounds
+        if total_height < MIN_WINDOW_HEIGHT:
+            total_height = MIN_WINDOW_HEIGHT
+        elif total_height > MAX_WINDOW_HEIGHT:
+            total_height = MAX_WINDOW_HEIGHT
+
+        # Apply the new geometry
+        current_width = self.root.winfo_width()
+        self.root.geometry(f"{current_width}x{total_height}")
+
     def create_token_widget(self, token):
         """Create a widget for displaying a single token as a compact table row"""
         # Create a simple frame without border for compact display
@@ -196,6 +224,7 @@ class TokenPopup:
         symbol_text = token.get("symbol", "Unknown")
         name_text = token.get("name", "")
         price_text = token.get("price", "N/A")
+        href_url = token.get("href", "")
         change1h_text = token.get("change1h", "")
         change6h_text = token.get("change6h", "")
         change24h_text = token.get("change24h", "")
@@ -213,13 +242,29 @@ class TokenPopup:
         )
         symbol_label.pack(side=tk.LEFT, padx=(0, 2))
 
-        # Name column (aligned with NAME header)
-        name_label = ttk.Label(
-            row_frame,
-            text=name_text[:15],
-            font=(FONT_FAMILY, FONT_SIZE),
-            width=COLUMN_WIDTHS["NAME"] + 5,
-        )
+        # Name column (aligned with NAME header) - clickable link
+        if href_url:
+            name_label = ttk.Label(
+                row_frame,
+                text=name_text[:15],
+                font=(FONT_FAMILY, FONT_SIZE, "underline"),
+                width=COLUMN_WIDTHS["NAME"] + 4,
+                foreground="blue",
+                cursor="hand2",
+            )
+
+            # Bind click event to open URL
+            def open_token_url(event):
+                webbrowser.open(href_url)
+
+            name_label.bind("<Button-1>", open_token_url)
+        else:
+            name_label = ttk.Label(
+                row_frame,
+                text=name_text[:15],
+                font=(FONT_FAMILY, FONT_SIZE),
+                width=COLUMN_WIDTHS["NAME"] + 4,
+            )
         name_label.pack(side=tk.LEFT, padx=(0, 2))
 
         # Price column (aligned with PRICE header)
@@ -227,7 +272,7 @@ class TokenPopup:
             row_frame,
             text=price_text,
             font=(FONT_FAMILY, FONT_SIZE),
-            width=COLUMN_WIDTHS["PRICE"],
+            width=COLUMN_WIDTHS["PRICE"] + 1,
         )
         price_label.pack(side=tk.LEFT, padx=(0, 2))
 
