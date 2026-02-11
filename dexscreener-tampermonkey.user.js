@@ -40,6 +40,7 @@
     // Default settings
     defaults: {
       enabled: true,
+      consoleLogs: true,
     },
 
     // Get a setting value
@@ -57,210 +58,184 @@
       return this.get("enabled");
     },
 
+    // Check if console logs are enabled
+    consoleLogsEnabled() {
+      return this.get("consoleLogs");
+    },
+
     // Toggle script enabled state
     toggleEnabled() {
       const currentState = this.isEnabled();
       this.set("enabled", !currentState);
       return !currentState;
     },
+
+    // Toggle console logs state
+    toggleConsoleLogs() {
+      const currentState = this.consoleLogsEnabled();
+      this.set("consoleLogs", !currentState);
+      return !currentState;
+    },
   };
+
+  /**
+   * Conditional logging function - only logs if console logs are enabled
+   */
+  function log(...args) {
+    if (SETTINGS.consoleLogsEnabled()) {
+      console.log(...args);
+    }
+  }
+
+  /**
+   * Conditional error logging function - always logs errors regardless of setting
+   */
+  function logError(...args) {
+    console.error(...args);
+  }
 
   /**
    * Create and show settings modal
    */
   function showSettingsModal() {
-    // Remove existing modal if present
     const existingModal = document.getElementById("dexscreener-settings-modal");
     if (existingModal) {
       existingModal.remove();
     }
 
-    // Create modal overlay
-    const modalOverlay = document.createElement("div");
-    modalOverlay.id = "dexscreener-settings-modal";
-    modalOverlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.5);
-      z-index: 10000;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-family: Arial, sans-serif;
+    // Create modal HTML structure
+    const modalHTML = `
+      <div id="dexscreener-settings-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10000; display: flex; justify-content: center; align-items: center; font-family: Arial, sans-serif;">
+        <div style="background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); min-width: 350px; max-width: 500px;">
+          <h2 style="margin: 0 0 20px 0; color: #333; font-size: 20px; font-weight: 600;">DexScreener Monitor Settings</h2>
+          
+          <div style="margin: 20px 0; padding: 10px;">
+            <label style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333;">
+              <input type="checkbox" id="enable-script" ${SETTINGS.isEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer;">
+              <span>Enable Script Monitoring</span>
+            </label>
+          </div>
+          
+          <div id="grouped-settings" style="margin: 20px 0; padding: 16px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef; transition: all 0.3s ease;">
+            <label class="grouped-setting-item" style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 12px; transition: all 0.3s ease;">
+              <input type="checkbox" class="grouped-setting-input" id="console-logs" ${SETTINGS.consoleLogsEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer; transition: all 0.3s ease;">
+              <span class="grouped-setting-text">Enable Console Logs</span>
+            </label>
+          </div>
+          
+          <div style="margin: 16px 0; padding: 12px; background: #e3f2fd; border-radius: 6px; border-left: 4px solid #2196F3; font-size: 14px; color: #1565c0;">
+            <strong>Status:</strong> ${SETTINGS.isEnabled() ? "🟢 Enabled" : "🔴 Disabled"}<br>
+            <strong>Server:</strong> ${PYTHON_SERVER_URL}<br>
+            <strong>Last Check:</strong> ${lastWatchlistData ? new Date().toLocaleString() : "Never"}
+          </div>
+          
+          <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 24px;">
+            <button id="save-button" style="background: #2196F3; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background-color 0.2s;">Save</button>
+            <button id="cancel-button" style="background: #6c757d; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background-color 0.2s;">Cancel</button>
+          </div>
+        </div>
+      </div>
     `;
 
-    // Create modal content
-    const modalContent = document.createElement("div");
-    modalContent.style.cssText = `
-      background: white;
-      padding: 24px;
-      border-radius: 12px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-      min-width: 350px;
-      max-width: 500px;
-    `;
+    // Create temporary container and set HTML
+    const tempContainer = document.createElement("div");
+    tempContainer.innerHTML = modalHTML;
+    const modalOverlay = tempContainer.firstElementChild;
 
-    // Modal header
-    const header = document.createElement("h2");
-    header.textContent = "DexScreener Monitor Settings";
-    header.style.cssText = `
-      margin: 0 0 20px 0;
-      color: #333;
-      font-size: 20px;
-      font-weight: 600;
-    `;
-
-    // Enable/Disable checkbox container
-    const checkboxContainer = document.createElement("div");
-    checkboxContainer.style.cssText = `
-      margin: 20px 0;
-      padding: 16px;
-      background: #f8f9fa;
-      border-radius: 8px;
-      border: 1px solid #e9ecef;
-    `;
-
-    // Create checkbox
-    const checkboxLabel = document.createElement("label");
-    checkboxLabel.style.cssText = `
-      display: flex;
-      align-items: center;
-      cursor: pointer;
-      font-size: 16px;
-      color: #333;
-    `;
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = SETTINGS.isEnabled();
-    checkbox.style.cssText = `
-      margin-right: 12px;
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    `;
-
-    const checkboxText = document.createElement("span");
-    checkboxText.textContent = "Enable Script Monitoring";
-
-    checkboxLabel.appendChild(checkbox);
-    checkboxLabel.appendChild(checkboxText);
-
-    // Status information
-    const statusInfo = document.createElement("div");
-    statusInfo.style.cssText = `
-      margin: 16px 0;
-      padding: 12px;
-      background: #e3f2fd;
-      border-radius: 6px;
-      border-left: 4px solid #2196F3;
-      font-size: 14px;
-      color: #1565c0;
-    `;
-
-    const enabled = SETTINGS.isEnabled();
-    statusInfo.innerHTML = `
-      <strong>Status:</strong> ${enabled ? "🟢 Enabled" : "🔴 Disabled"}<br>
-      <strong>Server:</strong> ${PYTHON_SERVER_URL}<br>
-      <strong>Last Check:</strong> ${lastWatchlistData ? new Date().toLocaleString() : "Never"}
-    `;
-
-    // Buttons container
-    const buttonsContainer = document.createElement("div");
-    buttonsContainer.style.cssText = `
-      display: flex;
-      gap: 12px;
-      justify-content: flex-end;
-      margin-top: 24px;
-    `;
-
-    // Save button
-    const saveButton = document.createElement("button");
-    saveButton.textContent = "Save";
-    saveButton.style.cssText = `
-      background: #2196F3;
-      color: white;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 500;
-      transition: background-color 0.2s;
-    `;
-    saveButton.onmouseover = () =>
-      (saveButton.style.backgroundColor = "#1976D2");
-    saveButton.onmouseout = () =>
-      (saveButton.style.backgroundColor = "#2196F3");
-
-    // Cancel button
-    const cancelButton = document.createElement("button");
-    cancelButton.textContent = "Cancel";
-    cancelButton.style.cssText = `
-      background: #6c757d;
-      color: white;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 500;
-      transition: background-color 0.2s;
-    `;
-    cancelButton.onmouseover = () =>
-      (cancelButton.style.backgroundColor = "#5a6268");
-    cancelButton.onmouseout = () =>
-      (cancelButton.style.backgroundColor = "#6c757d");
-
-    // Assemble modal
-    checkboxContainer.appendChild(checkboxLabel);
-    buttonsContainer.appendChild(saveButton);
-    buttonsContainer.appendChild(cancelButton);
-
-    modalContent.appendChild(header);
-    modalContent.appendChild(checkboxContainer);
-    modalContent.appendChild(statusInfo);
-    modalContent.appendChild(buttonsContainer);
-
-    modalOverlay.appendChild(modalContent);
+    // Add to DOM
     document.body.appendChild(modalOverlay);
 
-    // Event handlers
-    saveButton.onclick = function () {
-      const newEnabledState = checkbox.checked;
+    // Get references to elements
+    const enableCheckbox = document.getElementById("enable-script");
+    const consoleLogsCheckbox = document.getElementById("console-logs");
+    const groupedSettingsContainer =
+      document.getElementById("grouped-settings");
+    const saveButton = document.getElementById("save-button");
+    const cancelButton = document.getElementById("cancel-button");
+
+    // Debug logging
+    log("Modal elements found:", {
+      enableCheckbox: !!enableCheckbox,
+      consoleLogsCheckbox: !!consoleLogsCheckbox,
+      groupedSettingsContainer: !!groupedSettingsContainer,
+      saveButton: !!saveButton,
+      cancelButton: !!cancelButton,
+    });
+
+    // Function to update grouped settings state
+    function updateGroupedSettingsState() {
+      const isEnabled = enableCheckbox.checked;
+      const opacity = isEnabled ? "1" : "0.3";
+      const blur = isEnabled ? "none" : "blur(2px)";
+      const pointerEvents = isEnabled ? "auto" : "none";
+      const cursor = isEnabled ? "pointer" : "not-allowed";
+
+      groupedSettingsContainer.style.opacity = opacity;
+      groupedSettingsContainer.style.filter = blur;
+      groupedSettingsContainer.style.pointerEvents = pointerEvents;
+
+      // Update all grouped setting items
+      const groupedItems = groupedSettingsContainer.querySelectorAll(
+        ".grouped-setting-item",
+      );
+      const groupedInputs = groupedSettingsContainer.querySelectorAll(
+        ".grouped-setting-input",
+      );
+      const groupedTexts = groupedSettingsContainer.querySelectorAll(
+        ".grouped-setting-text",
+      );
+
+      groupedItems.forEach((item) => {
+        item.style.cursor = cursor;
+      });
+
+      groupedInputs.forEach((input) => {
+        input.disabled = !isEnabled;
+        input.style.cursor = cursor;
+      });
+
+      groupedTexts.forEach((text) => {
+        text.style.color = isEnabled ? "#333" : "#999";
+      });
+    }
+
+    // Add event listeners after elements are in DOM
+    enableCheckbox.addEventListener("change", updateGroupedSettingsState);
+
+    saveButton.addEventListener("click", function () {
+      const newEnabledState = enableCheckbox.checked;
+      const newConsoleLogsState = consoleLogsCheckbox.checked;
+
       SETTINGS.set("enabled", newEnabledState);
+      SETTINGS.set("consoleLogs", newConsoleLogsState);
 
       const status = newEnabledState ? "enabled" : "disabled";
-      console.log(`📋 Script ${status}`);
-      showNotification(
-        `Script ${status}`,
-        newEnabledState ? "success" : "warning",
-      );
+      const consoleStatus = newConsoleLogsState ? "enabled" : "disabled";
+
+      log(` Script ${status}`);
+      log(` Console logs ${consoleStatus}`);
 
       // If enabled, resume monitoring
       if (newEnabledState) {
-        console.log("▶️ Script enabled - resuming monitoring");
+        log(" Script enabled - resuming monitoring");
         setTimeout(monitorWatchlist, 1000);
       } else {
-        console.log("⏸️ Script disabled - stopping monitoring");
+        log(" Script disabled - stopping monitoring");
       }
 
       modalOverlay.remove();
-    };
+    });
 
-    cancelButton.onclick = function () {
+    cancelButton.addEventListener("click", function () {
       modalOverlay.remove();
-    };
+    });
 
     // Close modal when clicking overlay
-    modalOverlay.onclick = function (e) {
+    modalOverlay.addEventListener("click", function (e) {
       if (e.target === modalOverlay) {
         modalOverlay.remove();
       }
-    };
+    });
 
     // Close modal with Escape key
     const escapeHandler = function (e) {
@@ -270,6 +245,24 @@
       }
     };
     document.addEventListener("keydown", escapeHandler);
+
+    // Add hover effects
+    saveButton.addEventListener("mouseenter", function () {
+      this.style.backgroundColor = "#1976D2";
+    });
+    saveButton.addEventListener("mouseleave", function () {
+      this.style.backgroundColor = "#2196F3";
+    });
+
+    cancelButton.addEventListener("mouseenter", function () {
+      this.style.backgroundColor = "#5a6268";
+    });
+    cancelButton.addEventListener("mouseleave", function () {
+      this.style.backgroundColor = "#6c757d";
+    });
+
+    // Initialize state
+    updateGroupedSettingsState();
   }
 
   /**
@@ -293,8 +286,8 @@
 
         // Apply styles
         Object.assign(settingsIcon.style, {
-          background: "rgba(0, 123, 255, 0.1)",
-          border: "1px solid rgba(0, 123, 255, 0.3)",
+          background: "rgba(11, 118, 233, 0.5)",
+          border: "1px solid rgba(11, 118, 233, 1)",
           fontSize: "16px",
           cursor: "pointer",
           padding: "6px 8px",
@@ -309,17 +302,15 @@
         // Add hover effects using vanilla JS
         settingsIcon.addEventListener("mouseenter", function () {
           Object.assign(this.style, {
-            background: "rgba(0, 123, 255, 0.2)",
+            background: "rgba(11, 118, 233, 1)",
             transform: "scale(1.1)",
-            borderColor: "rgba(0, 123, 255, 0.5)",
           });
         });
 
         settingsIcon.addEventListener("mouseleave", function () {
           Object.assign(this.style, {
-            background: "rgba(0, 123, 255, 0.1)",
+            background: "rgba(11, 118, 233, 0.5)",
             transform: "scale(1)",
-            borderColor: "rgba(0, 123, 255, 0.3)",
           });
         });
 
@@ -331,7 +322,7 @@
         // Inject into the manage button container using vanilla JS
         manageButton.appendChild(settingsIcon);
 
-        console.log(
+        log(
           "✅ DexScreener settings icon injected into Manage button container",
         );
       }
@@ -354,42 +345,7 @@
   function updateMenuCommands() {
     // Note: Tampermonkey doesn't provide a way to unregister menu commands
     // This function is a placeholder for potential future updates
-    console.log("🔄 Menu commands updated");
-  }
-
-  /**
-   * Show a simple notification
-   */
-  function showNotification(message, type = "info") {
-    // Create a simple notification element
-    const notification = document.createElement("div");
-    notification.style.cssText = `
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      padding: 12px 20px;
-      background: ${type === "success" ? "#4CAF50" : type === "warning" ? "#FF9800" : "#2196F3"};
-      color: white;
-      border-radius: 6px;
-      font-family: Arial, sans-serif;
-      font-size: 14px;
-      z-index: 10000;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-      transition: opacity 0.3s ease;
-    `;
-    notification.textContent = message;
-
-    document.body.appendChild(notification);
-
-    // Auto-remove after 3 seconds
-    setTimeout(() => {
-      notification.style.opacity = "0";
-      setTimeout(() => {
-        if (notification.parentNode) {
-          notification.parentNode.removeChild(notification);
-        }
-      }, 300);
-    }, 3000);
+    log("🔄 Menu commands updated");
   }
 
   /**
@@ -402,7 +358,7 @@
       // Check if we're on a watchlist page
       const watchlistTable = document.querySelector(SELECTORS.TABLE);
       if (!watchlistTable) {
-        console.log("No watchlist table found");
+        log("No watchlist table found");
         return [];
       }
 
@@ -490,13 +446,13 @@
             // console.log("🔍 Token extracted:", tokenData);
           }
         } catch (error) {
-          console.error("Error extracting row:", error);
+          logError("Error extracting row:", error);
         }
       });
 
       return watchlistItems;
     } catch (error) {
-      console.error("Error extracting watchlist data:", error);
+      logError("Error extracting watchlist data:", error);
       return [];
     }
   }
@@ -520,11 +476,11 @@
         }),
         onload: function (response) {
           if (response.status >= 200 && response.status < 300) {
-            console.log(" Data sent successfully to Python backend");
-            console.log(" Response:", response.responseText);
+            log(" Data sent successfully to Python backend");
+            log(" Response:", response.responseText);
             resolve(response.responseText);
           } else {
-            console.error(
+            logError(
               " Failed to send data:",
               response.status,
               response.responseText,
@@ -535,7 +491,7 @@
           }
         },
         onerror: function (error) {
-          console.error(" Network error:", error);
+          logError(" Network error:", error);
           reject(error);
         },
       });
@@ -548,28 +504,28 @@
   async function monitorWatchlist() {
     // Check if script is enabled
     if (!SETTINGS.isEnabled()) {
-      console.log("⏸️ Script is disabled - skipping monitoring");
+      log(" Script is disabled - skipping monitoring");
       return;
     }
 
     try {
       const currentWatchlist = extractWatchlistData();
 
-      console.log(`🔎 Found ${currentWatchlist.length} tokens in watchlist`);
+      log(`Found ${currentWatchlist.length} tokens in watchlist`);
 
       // Check if data has changed
       const currentDataString = JSON.stringify(currentWatchlist);
       if (currentDataString !== JSON.stringify(lastWatchlistData)) {
-        console.log("🔄 Watchlist data changed, sending to Python...");
+        log(" Watchlist data changed, sending to Python...");
         await sendToPython(currentWatchlist);
         lastWatchlistData = currentWatchlist;
       } else {
-        console.log(
-          `⏸️ No changes detected in watchlist (${currentWatchlist.length} tokens)`,
+        log(
+          ` No changes detected in watchlist (${currentWatchlist.length} tokens)`,
         );
       }
     } catch (error) {
-      console.error("❌ Error in monitorWatchlist:", error);
+      logError(" Error in monitorWatchlist:", error);
     }
   }
 
@@ -580,19 +536,19 @@
     const observer = new MutationObserver(() => {
       // Check if script is enabled before processing
       if (!SETTINGS.isEnabled()) {
-        console.log("⏸️ Script disabled - ignoring DOM changes");
+        log(" Script disabled - ignoring DOM changes");
         return;
       }
 
-      console.log("🔄 DOM change detected, checking watchlist...");
+      log(" DOM change detected, checking watchlist...");
       monitorWatchlist();
     });
 
     setTimeout(() => {
       const target = document.querySelector(SELECTORS.TABLE) || document.body;
       observer.observe(target, { childList: true, subtree: true });
-      console.log(
-        "👁️ DOM observer started on:",
+      log(
+        " DOM observer started on:",
         target === document.body ? "document.body" : "watchlist table",
       );
     }, 2000);
@@ -602,7 +558,7 @@
    * Initialize the monitoring
    */
   function init() {
-    console.log(" DexScreener Watchlist Monitor started");
+    log(" DexScreener Watchlist Monitor started");
 
     // Register menu commands
     registerMenuCommands();
@@ -612,11 +568,7 @@
 
     // Show initial status
     const enabled = SETTINGS.isEnabled();
-    // console.log(`📋 Script is ${enabled ? "enabled" : "disabled"}`);
-    // showNotification(
-    //   `Script ${enabled ? "enabled" : "disabled"}`,
-    //   enabled ? "success" : "warning",
-    // );
+    log(` Script is ${enabled ? "enabled" : "disabled"}`);
 
     // Only start monitoring if enabled
     if (enabled) {
@@ -633,7 +585,7 @@
       const url = location.href;
       if (url !== lastUrl) {
         lastUrl = url;
-        console.log(" Page navigation detected, checking watchlist...");
+        log("Page navigation detected, checking watchlist...");
 
         // Only check if script is enabled
         if (SETTINGS.isEnabled()) {
