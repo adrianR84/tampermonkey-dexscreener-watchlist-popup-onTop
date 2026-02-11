@@ -145,7 +145,7 @@
               </div>
             </div>
 
-            <label class="grouped-setting-item" style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333; margin-bottom: 12px; transition: all 0.3s ease;">
+            <label class="grouped-setting-item" style="display: flex; align-items: center; cursor: pointer; font-size: 16px; color: #333; margin-top: 15px; transition: all 0.3s ease;">
               <input type="checkbox" class="grouped-setting-input" id="console-logs" ${SETTINGS.consoleLogsEnabled() ? "checked" : ""} style="margin-right: 12px; width: 18px; height: 18px; cursor: pointer; transition: all 0.3s ease;">
               <span class="grouped-setting-text">Enable Console Logs</span>
             </label>

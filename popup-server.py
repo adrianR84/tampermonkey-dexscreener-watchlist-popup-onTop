@@ -378,6 +378,7 @@ class FlaskServer:
         self.data_queue = data_queue
         self.setup_routes()
 
+
     def setup_routes(self):
         """Setup Flask routes for receiving watchlist data and status"""
 
