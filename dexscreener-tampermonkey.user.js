@@ -66,33 +66,286 @@
   };
 
   /**
+   * Create and show settings modal
+   */
+  function showSettingsModal() {
+    // Remove existing modal if present
+    const existingModal = document.getElementById("dexscreener-settings-modal");
+    if (existingModal) {
+      existingModal.remove();
+    }
+
+    // Create modal overlay
+    const modalOverlay = document.createElement("div");
+    modalOverlay.id = "dexscreener-settings-modal";
+    modalOverlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 10000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial, sans-serif;
+    `;
+
+    // Create modal content
+    const modalContent = document.createElement("div");
+    modalContent.style.cssText = `
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      min-width: 350px;
+      max-width: 500px;
+    `;
+
+    // Modal header
+    const header = document.createElement("h2");
+    header.textContent = "DexScreener Monitor Settings";
+    header.style.cssText = `
+      margin: 0 0 20px 0;
+      color: #333;
+      font-size: 20px;
+      font-weight: 600;
+    `;
+
+    // Enable/Disable checkbox container
+    const checkboxContainer = document.createElement("div");
+    checkboxContainer.style.cssText = `
+      margin: 20px 0;
+      padding: 16px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #e9ecef;
+    `;
+
+    // Create checkbox
+    const checkboxLabel = document.createElement("label");
+    checkboxLabel.style.cssText = `
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      font-size: 16px;
+      color: #333;
+    `;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = SETTINGS.isEnabled();
+    checkbox.style.cssText = `
+      margin-right: 12px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    `;
+
+    const checkboxText = document.createElement("span");
+    checkboxText.textContent = "Enable Script Monitoring";
+
+    checkboxLabel.appendChild(checkbox);
+    checkboxLabel.appendChild(checkboxText);
+
+    // Status information
+    const statusInfo = document.createElement("div");
+    statusInfo.style.cssText = `
+      margin: 16px 0;
+      padding: 12px;
+      background: #e3f2fd;
+      border-radius: 6px;
+      border-left: 4px solid #2196F3;
+      font-size: 14px;
+      color: #1565c0;
+    `;
+
+    const enabled = SETTINGS.isEnabled();
+    statusInfo.innerHTML = `
+      <strong>Status:</strong> ${enabled ? "🟢 Enabled" : "🔴 Disabled"}<br>
+      <strong>Server:</strong> ${PYTHON_SERVER_URL}<br>
+      <strong>Last Check:</strong> ${lastWatchlistData ? new Date().toLocaleString() : "Never"}
+    `;
+
+    // Buttons container
+    const buttonsContainer = document.createElement("div");
+    buttonsContainer.style.cssText = `
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 24px;
+    `;
+
+    // Save button
+    const saveButton = document.createElement("button");
+    saveButton.textContent = "Save";
+    saveButton.style.cssText = `
+      background: #2196F3;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    `;
+    saveButton.onmouseover = () =>
+      (saveButton.style.backgroundColor = "#1976D2");
+    saveButton.onmouseout = () =>
+      (saveButton.style.backgroundColor = "#2196F3");
+
+    // Cancel button
+    const cancelButton = document.createElement("button");
+    cancelButton.textContent = "Cancel";
+    cancelButton.style.cssText = `
+      background: #6c757d;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    `;
+    cancelButton.onmouseover = () =>
+      (cancelButton.style.backgroundColor = "#5a6268");
+    cancelButton.onmouseout = () =>
+      (cancelButton.style.backgroundColor = "#6c757d");
+
+    // Assemble modal
+    checkboxContainer.appendChild(checkboxLabel);
+    buttonsContainer.appendChild(saveButton);
+    buttonsContainer.appendChild(cancelButton);
+
+    modalContent.appendChild(header);
+    modalContent.appendChild(checkboxContainer);
+    modalContent.appendChild(statusInfo);
+    modalContent.appendChild(buttonsContainer);
+
+    modalOverlay.appendChild(modalContent);
+    document.body.appendChild(modalOverlay);
+
+    // Event handlers
+    saveButton.onclick = function () {
+      const newEnabledState = checkbox.checked;
+      SETTINGS.set("enabled", newEnabledState);
+
+      const status = newEnabledState ? "enabled" : "disabled";
+      console.log(`📋 Script ${status}`);
+      showNotification(
+        `Script ${status}`,
+        newEnabledState ? "success" : "warning",
+      );
+
+      // If enabled, resume monitoring
+      if (newEnabledState) {
+        console.log("▶️ Script enabled - resuming monitoring");
+        setTimeout(monitorWatchlist, 1000);
+      } else {
+        console.log("⏸️ Script disabled - stopping monitoring");
+      }
+
+      modalOverlay.remove();
+    };
+
+    cancelButton.onclick = function () {
+      modalOverlay.remove();
+    };
+
+    // Close modal when clicking overlay
+    modalOverlay.onclick = function (e) {
+      if (e.target === modalOverlay) {
+        modalOverlay.remove();
+      }
+    };
+
+    // Close modal with Escape key
+    const escapeHandler = function (e) {
+      if (e.key === "Escape") {
+        modalOverlay.remove();
+        document.removeEventListener("keydown", escapeHandler);
+      }
+    };
+    document.addEventListener("keydown", escapeHandler);
+  }
+
+  /**
+   * Inject settings icon into DexScreener interface
+   */
+  function injectSettingsIcon() {
+    // Wait for the page to load completely
+    setTimeout(() => {
+      // Find the Manage button container using vanilla JS
+      const manageButton = document.querySelector(".custom-7v7dei");
+
+      if (
+        manageButton &&
+        !document.getElementById("dexscreener-watchlist-notification-icon")
+      ) {
+        // Create settings icon button using vanilla JS
+        const settingsIcon = document.createElement("button");
+        settingsIcon.id = "dexscreener-watchlist-notification-icon";
+        settingsIcon.title = "DexScreener Monitor Settings";
+        settingsIcon.innerHTML = "⚙️";
+
+        // Apply styles
+        Object.assign(settingsIcon.style, {
+          background: "rgba(0, 123, 255, 0.1)",
+          border: "1px solid rgba(0, 123, 255, 0.3)",
+          fontSize: "16px",
+          cursor: "pointer",
+          padding: "6px 8px",
+          borderRadius: "6px",
+          transition: "all 0.2s ease",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          marginLeft: "8px",
+        });
+
+        // Add hover effects using vanilla JS
+        settingsIcon.addEventListener("mouseenter", function () {
+          Object.assign(this.style, {
+            background: "rgba(0, 123, 255, 0.2)",
+            transform: "scale(1.1)",
+            borderColor: "rgba(0, 123, 255, 0.5)",
+          });
+        });
+
+        settingsIcon.addEventListener("mouseleave", function () {
+          Object.assign(this.style, {
+            background: "rgba(0, 123, 255, 0.1)",
+            transform: "scale(1)",
+            borderColor: "rgba(0, 123, 255, 0.3)",
+          });
+        });
+
+        // Add click event to open settings modal using vanilla JS
+        settingsIcon.addEventListener("click", function () {
+          showSettingsModal();
+        });
+
+        // Inject into the manage button container using vanilla JS
+        manageButton.appendChild(settingsIcon);
+
+        console.log(
+          "✅ DexScreener settings icon injected into Manage button container",
+        );
+      }
+    }, 5000); // Wait 5 seconds for page to fully load
+  }
+
+  /**
    * Register Tampermonkey menu commands
    */
   function registerMenuCommands() {
-    // Toggle enable/disable command
-    GM_registerMenuCommand(
-      SETTINGS.isEnabled() ? "🔴 Disable Script" : "🟢 Enable Script",
-      function () {
-        const newState = SETTINGS.toggleEnabled();
-        const status = newState ? "enabled" : "disabled";
-        console.log(`📋 Script ${status}`);
-
-        // Show notification
-        showNotification(`Script ${status}`, newState ? "success" : "warning");
-
-        // Re-register menu commands to update the text
-        updateMenuCommands();
-
-        // If disabled, stop monitoring
-        if (!newState) {
-          console.log("⏸️ Script disabled - stopping monitoring");
-        } else {
-          console.log("▶️ Script enabled - resuming monitoring");
-          // Resume monitoring if enabled
-          setTimeout(monitorWatchlist, 1000);
-        }
-      },
-    );
+    // Settings command that opens modal
+    GM_registerMenuCommand("Dexscreener Monitor Settings", function () {
+      showSettingsModal();
+    });
   }
 
   /**
@@ -354,13 +607,16 @@
     // Register menu commands
     registerMenuCommands();
 
+    // Inject settings icon into the interface
+    injectSettingsIcon();
+
     // Show initial status
     const enabled = SETTINGS.isEnabled();
-    console.log(`📋 Script is ${enabled ? "enabled" : "disabled"}`);
-    showNotification(
-      `Script ${enabled ? "enabled" : "disabled"}`,
-      enabled ? "success" : "warning",
-    );
+    // console.log(`📋 Script is ${enabled ? "enabled" : "disabled"}`);
+    // showNotification(
+    //   `Script ${enabled ? "enabled" : "disabled"}`,
+    //   enabled ? "success" : "warning",
+    // );
 
     // Only start monitoring if enabled
     if (enabled) {
@@ -383,6 +639,9 @@
         if (SETTINGS.isEnabled()) {
           setTimeout(monitorWatchlist, 1000); // Check 1 second after navigation
         }
+
+        // Re-inject settings icon after navigation
+        setTimeout(injectSettingsIcon, 3000);
       }
     }).observe(document, { subtree: true, childList: true });
   }
