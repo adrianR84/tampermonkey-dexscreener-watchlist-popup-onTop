@@ -102,7 +102,7 @@
    * Conditional error logging function - always logs errors regardless of setting
    */
   function logError(...args) {
-    console.error(...args);
+    if (SETTINGS.consoleLogsEnabled()) console.error(...args);
   }
 
   /**
