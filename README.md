@@ -32,6 +32,17 @@ pip install -r requirements.txt
 
 ### 3. Start the Python Server
 
+**Option A: Using the VBS Script (Recommended)**
+
+```bash
+# Double-click or run from command line
+start-popup.vbs
+```
+
+This will start the server in the background without a console window.
+
+**Option B: Manual Start**
+
 ```bash
 python popup-server.py
 ```
@@ -40,7 +51,7 @@ A popup window should appear on your desktop. It will initially show "Waiting fo
 
 ## Usage
 
-1. Start the Python server (`python popup-server.py`)
+1. Start the Python server (either `start-popup.vbs` or `python popup-server.py`)
 2. Open [DexScreener](https://dexscreener.com/) in your browser
 3. Navigate to your watchlist
 4. The Tampermonkey script will automatically detect changes and send them to the popup
@@ -58,28 +69,35 @@ A popup window should appear on your desktop. It will initially show "Waiting fo
 ## Troubleshooting
 
 ### Connection Issues
+
 - Make sure the Python server is running before opening DexScreener
 - Check that port 5000 is not blocked by firewall
 - Look at the console output in both the Python server and browser (F12)
 
 ### Data Not Appearing
+
 - The script looks for specific HTML elements on DexScreener
 - If DexScreener updates their layout, the selectors may need adjustment
 - Check the browser console (F12) for any JavaScript errors
 
 ### Performance
+
 - The script checks for changes every 5 seconds by default
 - You can modify `CHECK_INTERVAL` in the Tampermonkey script
 
 ## Configuration
 
 ### Tampermonkey Script
+
 Edit `dexscreener-tampermonkey.user.js`:
+
 - `CHECK_INTERVAL`: How often to check for changes (milliseconds)
 - `PYTHON_SERVER_URL`: Change if running on different port/host
 
 ### Python Server
+
 Edit `popup-server.py`:
+
 - Window size and position in `setup_window()`
 - Update frequency in `check_for_data()`
 - Styling in `create_token_widget()`
@@ -87,12 +105,15 @@ Edit `popup-server.py`:
 ## Development
 
 The system consists of:
+
 - **Frontend**: Tampermonkey userscript (JavaScript)
 - **Backend**: Flask server + Tkinter GUI (Python)
 - **Communication**: HTTP POST requests with JSON data
 
 ### Data Format
+
 The Tampermonkey script sends JSON like:
+
 ```json
 {
   "watchlist": [
